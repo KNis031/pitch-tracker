@@ -1,5 +1,6 @@
 add_library(pitch_core src/yin.cpp)
 target_include_directories(pitch_core PUBLIC include)
+target_link_libraries(pitch_core PRIVATE pitch_warnings)
 
 if(BUILD_TESTING)
     include(FetchContent)
@@ -13,7 +14,7 @@ if(BUILD_TESTING)
 
     add_executable(core_tests tests/test_yin.cpp)
     # Catch2WithMain supplies main(), so test files only contain TEST_CASEs.
-    target_link_libraries(core_tests PRIVATE pitch_core Catch2::Catch2WithMain)
+    target_link_libraries(core_tests PRIVATE pitch_core pitch_warnings Catch2::Catch2WithMain)
 
     # Registers each TEST_CASE as its own ctest test.
     list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)

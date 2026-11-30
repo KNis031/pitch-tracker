@@ -9,5 +9,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Defines BUILD_TESTING (ON by default) and enables ctest from the build root.
 include(CTest)
 
+# Compiler warnings for our own targets only (link PRIVATE); third-party code like
+# Catch2 keeps its defaults. MSVC uses /W4, GCC/Clang the -W flags.
+add_library(pitch_warnings INTERFACE)
+target_compile_options(pitch_warnings INTERFACE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion>
+)
+
 add_subdirectory(core)
 # add_subdirectory(plugin)  # B3
