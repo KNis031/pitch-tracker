@@ -12,6 +12,7 @@ import numpy as np
 # Frame is unvoiced if the best d'(tau) >= UNVOICED_RATIO * threshold.
 # Own heuristic, not from the paper (which always returns an estimate).
 UNVOICED_RATIO = 3
+RANGE_TOLERANCE_CENTS = 0.1
 
 
 def difference(frame: np.ndarray, tau: int, w_length: int) -> float:
@@ -54,7 +55,8 @@ def yin(frame: np.ndarray, sr: int, fmin: float, fmax: float, threshold: float =
         f0 in Hz, or np.nan if
           - the window is silent (all zeros),
           - the best d' >= UNVOICED_RATIO * threshold (unvoiced),
-          - the best minimum is at an extra lag (f0 outside [fmin, fmax]).
+          - the best minimum is at an extra lag (f0 outside [fmin, fmax]),
+          - f0 is more than RANGE_TOLERANCE_CENTS outside [fmin, fmax].
     """
     assert sr >= 2 * fmax, "fmax must be at most sr / 2 (Nyquist)"
     tau_min = int(sr // fmax)
@@ -98,5 +100,10 @@ def yin(frame: np.ndarray, sr: int, fmin: float, fmax: float, threshold: float =
 
     # Step 5: interpolate on raw d, not d', since d' biases the vertex (Sec. II.E).
     tau0 = parabolic_interpolation(extended_lags[best], d[best - 1], d[best], d[best + 1])
+    f0 = sr / tau0
+    if f0 > fmax * 2 ** (RANGE_TOLERANCE_CENTS / 1200.0) or f0 < fmin * 2 ** (
+        -RANGE_TOLERANCE_CENTS / 1200.0
+    ):
+        return np.nan
 
-    return sr / tau0
+    return f0
