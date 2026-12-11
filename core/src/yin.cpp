@@ -1,4 +1,5 @@
 #include "pitch/yin.h"
+#include "pitch/units.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +17,9 @@
 
 namespace pitch {
 namespace {
+// Returned for silent, unvoiced or out-of-range frames.
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+
 // Frame is unvoiced if the best d'(tau) >= kUnvoicedRatio * threshold.
 // Own heuristic, not from the paper (which always returns an estimate).
 constexpr int kUnvoicedRatio = 3;
@@ -39,6 +43,11 @@ void validate_args(float sr, float fmin, float fmax, float threshold) {
     if (2.0f * fmax > sr) {
         throw std::invalid_argument("fmax must be at most sr / 2 (Nyquist)");
     }
+}
+
+// True if every sample is exactly zero. Then d = 0 for all lags and d' = 0/0, so YIN is undefined.
+bool is_silent(std::span<const float> window) {
+    return std::ranges::all_of(window, [](float x) { return x == 0.0f; });
 }
 
 // Step 2: difference function d(tau), eq. (6), with a fixed window of w_len samples.
@@ -123,11 +132,9 @@ float yin(std::span<const float> frame, float sr, float fmin, float fmax, float 
         throw std::invalid_argument("frame must have at least tau_max + 2 samples");
     }
 
-    // Silent window: d = 0 for all lags and d' = 0/0, so return early.
     const std::size_t w_len = frame.size() - ext_tau_max;
-    const std::span<const float> window = frame.subspan(0, w_len);
-    if (std::ranges::all_of(window, [](float x) { return x == 0.0f; })) {
-        return std::numeric_limits<float>::quiet_NaN();
+    if (is_silent(frame.first(w_len))) {
+        return kNaN;
     }
 
     const std::size_t ext_tau_len = ext_tau_max - ext_tau_min + 1;
@@ -139,17 +146,23 @@ float yin(std::span<const float> frame, float sr, float fmin, float fmax, float 
 
     // Unvoiced: even the best dip is not periodic enough.
     if (d_prime[best_idx] >= threshold * kUnvoicedRatio) {
-        return std::numeric_limits<float>::quiet_NaN();
+        return kNaN;
     }
 
     // Global min at an extra lag: d' still falling at the edge, f0 outside [fmin, fmax].
     if (best_idx == 0 || best_idx == ext_tau_len - 1) {
-        return std::numeric_limits<float>::quiet_NaN();
+        return kNaN;
     }
 
     // Interpolate on raw d, not d', since d' biases the vertex (Sec. II.E).
     const float tau0 = parabolic_interpolation(ext_tau_min + best_idx, d[best_idx - 1], d[best_idx],
                                                d[best_idx + 1]);
-    return sr / tau0;
+    const float f0 = sr / tau0;
+    if (f0 > shift_cents(fmax, kRangeToleranceCents) ||
+        f0 < shift_cents(fmin, -kRangeToleranceCents)) {
+        return kNaN;
+    }
+
+    return f0;
 }
 } // namespace pitch
