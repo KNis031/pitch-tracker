@@ -17,5 +17,11 @@ target_compile_options(pitch_warnings INTERFACE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion>
 )
 
+# Off locally so a new warning doesn't block experimenting; CI turns it on.
+option(PITCH_WERROR "Treat warnings in our own targets as errors" OFF)
+if(PITCH_WERROR)
+    target_compile_options(pitch_warnings INTERFACE $<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>)
+endif()
+
 add_subdirectory(core)
 # add_subdirectory(plugin)  # B3
