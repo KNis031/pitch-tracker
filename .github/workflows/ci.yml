@@ -1,0 +1,65 @@
+# Build core/ and run its tests on Linux, macOS and Windows.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch/PR cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false  # let the other platforms finish if one fails
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    # Release for single-config generators (Make on Linux/macOS), read from the environment.
+    # Visual Studio on Windows is multi-config and ignores it; it uses --config / -C below.
+    env:
+      CMAKE_BUILD_TYPE: Release
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S . -B build -DPITCH_WERROR=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      # Pinned: formatting output changes between clang-format major versions.
+      - run: pip install clang-format==23.1.5
+      - name: Check formatting
+        run: clang-format --dry-run --Werror core/src/*.cpp core/include/pitch/*.h core/tests/*.cpp
+
+  ruff:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10" # oldest supported, matches target-version in pyproject.toml
+      # Same version as requirements-dev.txt; only ruff is installed, not numpy/librosa.
+      - run: pip install ruff==0.17.4
+      - run: ruff check .
+      - run: ruff format --check .
