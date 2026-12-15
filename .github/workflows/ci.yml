@@ -20,13 +20,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
 
-    steps:
-      - uses: actions/checkout@v4
+    # Release for single-config generators (Make on Linux/macOS), read from the environment.
+    # Visual Studio on Windows is multi-config and ignores it; it uses --config / -C below.
+    env:
+      CMAKE_BUILD_TYPE: Release
 
-      # CMAKE_BUILD_TYPE is used by single-config generators (Make/Ninja on Linux and macOS);
-      # Visual Studio on Windows is multi-config and uses --config / -C instead. Both are set.
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build
 
       - name: Build
         run: cmake --build build --config Release --parallel
