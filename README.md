@@ -1,5 +1,7 @@
 # pitch-tracker
 
+[![CI](https://github.com/KNis031/pitch-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KNis031/pitch-tracker/actions/workflows/ci.yml)
+
 Real-time pitch tracker and tuner. A from-scratch C++ implementation of the YIN pitch-detection
 algorithm (de Cheveigné & Kawahara, 2002), developed against a NumPy reference and unit-tested
 headlessly.
@@ -31,6 +33,9 @@ ctest --test-dir build --output-on-failure
 ```
 
 ## Python reference
+
+Requires Python ≥ 3.10. A virtual environment is recommended (and required for `pip install`
+with Homebrew Python on macOS).
 
 ```sh
 cd python
